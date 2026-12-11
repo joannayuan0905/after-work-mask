@@ -1,151 +1,249 @@
-// 調色盤與手繪像素精靈（沿用 mask-pixel-samples/make_samples.py 的矩陣）。
-// '.' = 透明。每列寬度必須一致（測試會檢查）。
+// 調色盤與手繪像素精靈。'.' = 透明。每列寬度必須一致（測試會檢查）。
+// 每個場景只會用到其中 ≤12 色（測試會檢查）。
 
 export const PAL = {
   K: '#151626', // 深暮靛
   S: '#252842', // 石板藍
   D: '#3d4366', // 灰藍
+  B: '#687ca3', // 霧藍（黃昏天空、襯衫）
+  L: '#a9c3cc', // 冷光（螢幕、窗邊亮光）
   W: '#4a3531', // 深木
   M: '#735043', // 中木
+  R: '#a8645a', // 磚玫瑰（媽媽的開襟衫）
   C: '#f0e6d2', // 奶油白
   P: '#e8c2a0', // 蜜桃膚
   A: '#e8b25c', // 琥珀燈
   G: '#f7dc94', // 柔金
   V: '#5d7d78', // 鼠尾草毛衣
-  H: '#2b1e22', // 深棕（輪廓）
   v: '#435f5b', // 深鼠尾草（毛衣陰影）
+  H: '#2b1e22', // 深棕（輪廓）
 } as const;
 
 export type Key = keyof typeof PAL;
 
 const g = (s: string): string[] => s.trim().split('\n').map((r) => r.trim());
+/** 左右翻轉（面向左） */
+export const flip = (rows: string[]) => rows.map((r) => [...r].reverse().join(''));
+/** 換色 */
+export const recolor = (rows: string[], map: Partial<Record<Key, Key>>) =>
+  rows.map((r) => r.replace(/[^.]/g, (c) => map[c as Key] ?? c));
 
-// ── 面具（大，特寫用）：表情只改臉部第 7–15 列
-const MASK_BIG_TOP = g(`
-.......HHHHHHH.......
-.....HHCCCCCCCHH.....
-....HCCCCCCCCCCCH....
-...HCCGCCCCCCCCCCH...
-..HCCGCCCCCCCCCCCCH..
-..HCCCCCCCCCCCCCCPH..
-.HCCCCCCCCCCCCCCCCPH.
-`);
-const MASK_BIG_BOTTOM = g(`
-..HCCCCCCCCCCCCCCPH..
-...HCCCCCCCCCCCCPH...
-...HCCCCCCCCCCCPPH...
-....HCCCCCCCCCPPH....
-.....HHCCCCCCPHH.....
-.......HHHHHHH.......
-`);
-const BIG_FACES = {
-  // 彎彎笑眼＋上揚的嘴（白天那張臉）
-  smile: g(`
-.HCCCHHHCCCCCHHHCCPH.
-.HCCHCCCHCCCHCCCHCPH.
-.HCCHCCCHCCCHCCCHCPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCPPCCCCCCCCCCCPPPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCCCCHCCCCCCCHCCCPH.
-.HCCCCCHCCCCCHCCCPPH.
-..HCCCCCHHHHHCCCCPH..
-`),
-  // 圓圓的豆豆眼＋小小的 o 嘴（好奇，會歪頭）
-  curious: g(`
-.HCCCCCCCCCCCCCCCCPH.
-.HCCCHHCCCCCCCHHCCPH.
-.HCCCHHCCCCCCCHHCCPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCPPCCCCCCCCCCCPPPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCCCCCCCCHCCCCCCCPH.
-.HCCCCCCCHCHCCCCCPPH.
-..HCCCCCCCHCCCCCCPH..
-`),
-  // 往下彎的閉眼（溫柔、睏）
-  soft: g(`
-.HCCCCCCCCCCCCCCCCPH.
-.HCCHCCCHCCCHCCCHCPH.
-.HCCCHHHCCCCCHHHCCPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCPPCCCCCCCCCCCPPPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCCCCCCHCCCHCCCCPPH.
-..HCCCCCCHHHCCCCCPH..
-`),
-  // 一字閉眼＋一字嘴（安靜休息）
-  rest: g(`
-.HCCCCCCCCCCCCCCCCPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCCHHHHCCCCCHHHHCPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCPPCCCCCCCCCCCPPPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCCCCCCCCCCCCCCCCPH.
-.HCCCCCCCHHHCCCCCPPH.
-..HCCCCCCCCCCCCCCPH..
-`),
+// ───────────────────────── 九張面具
+export type MaskId = 'yes' | 'sched' | 'haha' | 'bright' | 'listen' | 'sticker' | 'fine' | 'nod' | 'dash';
+export const MASK_IDS: MaskId[] = ['yes', 'sched', 'haha', 'bright', 'listen', 'sticker', 'fine', 'nod', 'dash'];
+
+// 小面具（11×9）：戴在臉上、遠景桌上、牆上。中間 7×5 是表情，'.' = 奶油白。
+const SMALL_TOP = ['..HHHHHHH..', '.HCCCCCCCH.'];
+const SMALL_BOTTOM = ['.HCCCCCPPH.', '..HHHHHHH..'];
+// 中面具（15×14）：桌上特寫。中間 11×7 是表情。
+const MED_TOP = ['....HHHHHHH....', '..HHCCCCCCCHH..', '.HCCCCCCCCCCCH.', '.HCGCCCCCCCCPH.'];
+const MED_BOTTOM = ['.HCCCCCCCCCPPH.', '..HHCCCCCCPHH..', '....HHHHHHH....'];
+
+type Px = [number, number, Key];
+interface FaceDef {
+  small: string;
+  med: string;
+  smallPx?: Px[];
+  medPx?: Px[];
+}
+
+const FACES: Record<MaskId | 'rest', FaceDef> = {
+  // 「沒問題，我來」笑臉面具：彎彎笑眼＋張得很開的笑
+  yes: {
+    small: `
+.H...H.
+H.H.H.H
+P.....P
+.HHHHH.
+..HPH..`,
+    med: `
+..H.....H..
+.H.H...H.H.
+...........
+PP.......PP
+..HHHHHHH..
+...HPPPH...
+....HHH....`,
+  },
+  // 「先看排程」專業冷靜面具：細框眼鏡＋一字嘴
+  sched: {
+    small: `
+DDD.DDD
+.H...H.
+.......
+.......
+..HHH..`,
+    med: `
+.DDDDDDDDD.
+.D.H.D.H.D.
+.DDD...DDD.
+...........
+...........
+...HHHHH...
+...........`,
+  },
+  // 「哈哈最近好忙」打圓場微笑面具：瞇眼笑＋一滴汗
+  haha: {
+    small: `
+.H...H.
+H.H.H.H
+P.....P
+.H...H.
+..HHH..`,
+    smallPx: [
+      [8, 1, 'D'],
+      [8, 2, 'D'],
+    ],
+    med: `
+..H.....H..
+.H.H...H.H.
+...........
+PP.......PP
+..H.....H..
+...HHHHH...
+...........`,
+    medPx: [
+      [12, 2, 'D'],
+      [11, 3, 'D'],
+      [12, 3, 'D'],
+    ],
+  },
+  // 「我也很好啊！」開朗報喜面具：星星眼＋大笑
+  bright: {
+    small: `
+.A...A.
+AAA.AAA
+.A...A.
+..HHH..
+..HPH..`,
+    med: `
+..A.....A..
+.AAA...AAA.
+..A.....A..
+...........
+...HHHHH...
+...HPPPH...
+....HHH....`,
+  },
+  // 「專心聽你說」好聽眾面具：圓圓的大眼睛＋小小的 o
+  listen: {
+    small: `
+HH...HH
+HH...HH
+P.....P
+...H...
+.......`,
+    med: `
+.HH.....HH.
+.HH.....HH.
+...........
+PP.......PP
+.....H.....
+....H.H....
+.....H.....`,
+  },
+  // 「貼圖先帶過」輕巧抽離面具：眨一隻眼＋貓咪嘴
+  sticker: {
+    small: `
+.H...H.
+.H..H..
+V....HV
+.H.H.H.
+..H.H..`,
+    med: `
+..H......H.
+..H.....H..
+.........H.
+VV.......VV
+...H.H.H...
+....H.H....
+...........`,
+  },
+  // 「別擔心，我都很好」懂事報平安面具：溫柔閉眼＋小小的笑
+  fine: {
+    small: `
+H.H.H.H
+.H...H.
+P.....P
+..H.H..
+...H...`,
+    med: `
+.H.H...H.H.
+..H.....H..
+...........
+PP.......PP
+...H...H...
+....HHH....
+...........`,
+  },
+  // 「嗯嗯好、知道了」溫順點頭面具：垂下的眼睛（畫的時候會往下點）
+  nod: {
+    small: `
+.......
+.......
+PH...HP
+.......
+..HHH..`,
+    med: `
+...........
+...........
+.HHH...HHH.
+PP.......PP
+...........
+....HHH....
+...........`,
+  },
+  // 「等下還有事」禮貌快閃面具：眼睛往旁邊瞄（門的方向）
+  dash: {
+    small: `
+.......
+..H..H.
+..H..H.
+P.....P
+...HH..`,
+    med: `
+...........
+...HH....HH
+...HH....HH
+PP.......PP
+...........
+.....HHH...
+...........`,
+  },
+  // 結局：三張面具都閉上眼睛休息
+  rest: {
+    small: `
+.......
+HH...HH
+P.....P
+..H.H..
+...H...`,
+    med: `
+...........
+...........
+.HHH...HHH.
+PP.......PP
+....H.H....
+.....H.....
+...........`,
+  },
 };
 
-// ── 面具（小，遠景用）
-const MASK_SMALL_TOP = g(`
-....HHHHH....
-..HHCCCCCHH..
-.HCCCCCCCCCH.
-.HCCCCCCCCCH.
-`);
-const MASK_SMALL_BOTTOM = g(`
-.HCCCCCCCPPH.
-..HCCCCCPPH..
-...HHCCPHH...
-.....HHH.....
-`);
-const SMALL_FACES = {
-  smile: g(`
-HCCHHCCCHHCPH
-HCHCCHCHCCHPH
-HCCCCCCCCCCPH
-HCPPCCCCCPPPH
-HCCCHCCCHCCPH
-.HCCCHHHCCPH.
-`),
-  curious: g(`
-HCCCCCCCCCCPH
-HCCHCCCCHCCPH
-HCCCCCCCCCCPH
-HCPPCCCCCPPPH
-HCCCCCHCCCCPH
-.HCCCHCHCCPH.
-`),
-  soft: g(`
-HCCCCCCCCCCPH
-HCHCCHCHCCHPH
-HCCHHCCCHHCPH
-HCPPCCCCCPPPH
-HCCCHCCCHCCPH
-.HCCCHHHCCPH.
-`),
-  rest: g(`
-HCCCCCCCCCCPH
-HCHHHCCHHHCPH
-HCCCCCCCCCCPH
-HCPPCCCCCPPPH
-HCCCCCCCCCCPH
-.HCCCHHHCCPH.
-`),
-};
+function build(top: string[], mids: string, bottom: string[], px: Px[] = []): string[] {
+  const rows = [...top, ...g(mids).map((m) => `HC${m.replace(/\./g, 'C')}PH`), ...bottom];
+  for (const [x, y, c] of px) rows[y] = rows[y].slice(0, x) + c + rows[y].slice(x + 1);
+  return rows;
+}
 
-export type ExprKey = keyof typeof BIG_FACES;
-export const MASK_BIG = Object.fromEntries(
-  Object.entries(BIG_FACES).map(([k, f]) => [k, [...MASK_BIG_TOP, ...f, ...MASK_BIG_BOTTOM]]),
-) as Record<ExprKey, string[]>;
 export const MASK_SMALL = Object.fromEntries(
-  Object.entries(SMALL_FACES).map(([k, f]) => [k, [...MASK_SMALL_TOP, ...f, ...MASK_SMALL_BOTTOM]]),
-) as Record<ExprKey, string[]>;
+  Object.entries(FACES).map(([k, f]) => [k, build(SMALL_TOP, f.small, SMALL_BOTTOM, f.smallPx)]),
+) as Record<MaskId | 'rest', string[]>;
+export const MASK_MED = Object.fromEntries(
+  Object.entries(FACES).map(([k, f]) => [k, build(MED_TOP, f.med, MED_BOTTOM, f.medPx)]),
+) as Record<MaskId | 'rest', string[]>;
 
-// ── 主角（Q 版，3/4 側面朝右，坐在凳子上）
+// ───────────────────────── 人物（Q 版，先畫成面向右，需要時再翻轉）
+// 主角：深木色頭髮、呆毛
 const HEAD_R = g(`
 ........HH........
 .........H........
@@ -169,7 +267,69 @@ HWWWPPPPPHPPPPHPH.
 const HEAD_R_SOFT = HEAD_R.map((r, i) =>
   i === 12 ? 'HWWWPPPPPPPPPPPPH.' : i === 13 ? 'HWWWPPPPHHPPPHHPH.' : r,
 );
-const BODY_STOOL = g(`
+// 主管：整齊的短髮＋細框眼鏡
+const HEAD_LEAD = g(`
+..................
+..................
+.....HHHHHHH......
+...HHHHHHHHHHH....
+..HHHWWHHHHHHHH...
+.HHHWWHHHHHHHHHH..
+.HHHHHHHHHHHHHHH..
+HHHHHHHHHHHHHHHHH.
+HHHHHHHHHHHHPPPPH.
+HHHHHPPPPPPPPPPPH.
+HHHHPPPPPPPPPPPPH.
+HHHPPPPPHHHHHHHHH.
+HHHPPPPPHPHPPHPHH.
+HHHPPPPPHHHPPHHHH.
+.HHPPPPPPPPPPPPH..
+..HHHPPPPPHHPPH...
+....HHHHHHHHHH....
+`);
+// 朋友：鮑伯頭＋金色小髮夾
+const HEAD_FRIEND = g(`
+..................
+......HHHHH.......
+....HHWWWWWHH.....
+...HWWWWWWWWWH....
+..HWWWWWWWWWWWH...
+.HWWGGWWWWWWWWWH..
+.HWWGGWWWWWWWWWWH.
+HWWWWWWWWWWWWWWWH.
+HWWWWWWWWWWWWWWWH.
+HWWWWWWWWPWWWWPWH.
+HWWWWWPPPPPPPPPPH.
+HWWWPPPPPPPPPPPPH.
+HWWWPPPPPHPPPPHPH.
+HWWWPPPPPHPPPPHPH.
+HWWWPPPPPPPPPPPH..
+HWWWHPPPPPPHPPH...
+.HHH.HHHHHHHHH....
+`);
+// 媽媽：盤起來的髮髻、一撮白髮、笑瞇瞇的眼睛
+const HEAD_MOM = g(`
+......HHHH........
+.....HWWWWH.......
+.....HHWWHH.......
+...HHWWWWWWHH.....
+..HWWWCWWWWWWH....
+.HWWWCWWWWWWWWH...
+.HWWCWWWWWWWWWWH..
+HWWWWWWWWWWWWWWWH.
+HWWWWWWWWWWWWWWWH.
+HWWWWWWWWPWWWPWWH.
+HWWWWWPPPPPPPPPPH.
+HWWWPPPPPPPPPPPPH.
+HWWWPPPPHPHPPHPHH.
+HWWWPPPPPPPPPPPPH.
+.HWWPPPPPPPPRRPH..
+..HHHPPPPPPPPPH...
+....HHHHHHHHHH....
+`);
+
+// 坐姿身體（主角的毛衣；腳在右邊）
+const BODY_SIT = g(`
 .....HVVVVVVH.....
 ....HVVVVVVVVH....
 ....HVvVVVVVVVH...
@@ -184,8 +344,70 @@ const BODY_STOOL = g(`
 .............HWWWH
 .............HHHHH
 `);
-export const CHIBI_SIT = [...HEAD_R, ...BODY_STOOL];
-export const CHIBI_SIT_SOFT = [...HEAD_R_SOFT, ...BODY_STOOL];
+// 站姿身體
+const BODY_STAND = g(`
+.....HVVVVVVH.....
+....HVVVVVVVVH....
+...HVvVVVVVVVVH...
+...HVvVVVVVVVVH...
+...HVvVVVVVVVVH...
+...HPvvVVVVVVPH...
+...HPHvvvvvvHPH...
+.....HDDDDDDH.....
+.....HDDDDDDH.....
+.....HDDHHDDH.....
+.....HDDHHDDH.....
+.....HDDHHDDH.....
+....HHHHHHHHHH....
+`);
+// 主管：霧藍襯衫＋識別證
+const BODY_LEAD = g(`
+.....HBBBBBBH.....
+....HBBBCBBBBH....
+...HBBBBCBBBBBH...
+...HBBBBCBBBBBH...
+...HBBBBLBBBBBH...
+...HPBBBBBBBBPH...
+...HPHBBBBBBHPH...
+.....HSSSSSSH.....
+.....HSSSSSSH.....
+.....HSSHHSSH.....
+.....HSSHHSSH.....
+.....HSSHHSSH.....
+....HHHHHHHHHH....
+`);
+
+export const CHIBI_SIT = [...HEAD_R, ...BODY_SIT];
+export const CHIBI_SIT_SOFT = [...HEAD_R_SOFT, ...BODY_SIT];
+export const CHIBI_STAND = [...HEAD_R, ...BODY_STAND];
+export const LEAD_STAND = flip([...HEAD_LEAD, ...BODY_LEAD]);
+export const FRIEND_SIT = flip([...HEAD_FRIEND, ...recolor(BODY_SIT, { V: 'A', v: 'M' })]);
+export const MOM_SIT = [...HEAD_MOM, ...recolor(BODY_SIT, { V: 'R', v: 'M' })];
+/** 小面具戴在頭上的位置（相對於人物精靈左上角；面向右） */
+export const FACE_AT = { x: 5, y: 8 };
+export const HEAD_ROWS = HEAD_R.length;
+
+// ───────────────────────── 小物件
+// 對話泡泡（尾巴在左下）
+export const BUBBLE = g(`
+.HHHHHHH.
+HCCCCCCCH
+HCHCHCHCH
+HCCCCCCCH
+.HHCHHHH.
+..HH.....
+`);
+
+// 包包（掛在主角身邊）
+export const BAG = g(`
+...HHH...
+..H...H..
+.HHHHHHH.
+HMMMMMMMH
+HMMMAMMMH
+HWWWWWWWH
+.HHHHHHH.
+`);
 
 // ── 茶杯（大，特寫用）
 export const TEACUP = g(`
@@ -227,7 +449,7 @@ export const STEAM_BIG = [
 `),
 ];
 
-// ── 小茶杯（遠景、結局用）
+// ── 小茶杯（遠景、咖啡店、結局用）
 export const CUP_SMALL = g(`
 HHHHHHH..
 HMMMMMHHH
@@ -263,6 +485,8 @@ HAAAAAAAAAMH
 HHHHHHHHHHHH
 ...HGGGGH...
 `);
+// 關燈時的吊燈
+export const PENDANT_OFF = recolor(PENDANT, { A: 'M', G: 'W' });
 
 // ── 小檯燈（特寫）
 export const DESK_LAMP = g(`
@@ -289,11 +513,41 @@ HHHHHHHHHHHHHHHH
 ..HWWWWWWWWWWH..
 `);
 
+// ── 辦公室螢幕
+export const MONITOR = g(`
+HHHHHHHHHHHHHH
+HLLLLLLLLLLLLH
+HLBBBBBLLLLLLH
+HLLLLLLLLLLLLH
+HLBBBBBBBBLLLH
+HLLLLLLLLLLLLH
+HLBBBBLLLLLLLH
+HLLLLLLLLLLLLH
+HHHHHHHHHHHHHH
+.....HSSH.....
+....HHHHHH....
+`);
+
+// ── 柳丁盤（客廳）
+export const FRUIT = g(`
+..HHH.HHH..
+.HAAAHAAAH.
+HHHHHHHHHHH
+HCCCCCCCCCH
+.HHHHHHHHH.
+`);
+
 export const SPRITES: Record<string, string[]> = {
-  ...Object.fromEntries(Object.entries(MASK_BIG).map(([k, v]) => [`MASK_BIG.${k}`, v])),
   ...Object.fromEntries(Object.entries(MASK_SMALL).map(([k, v]) => [`MASK_SMALL.${k}`, v])),
+  ...Object.fromEntries(Object.entries(MASK_MED).map(([k, v]) => [`MASK_MED.${k}`, v])),
   CHIBI_SIT,
   CHIBI_SIT_SOFT,
+  CHIBI_STAND,
+  LEAD_STAND,
+  FRIEND_SIT,
+  MOM_SIT,
+  BUBBLE,
+  BAG,
   TEACUP,
   'STEAM_BIG.0': STEAM_BIG[0],
   'STEAM_BIG.1': STEAM_BIG[1],
@@ -301,5 +555,8 @@ export const SPRITES: Record<string, string[]> = {
   'STEAM_SMALL.0': STEAM_SMALL[0],
   'STEAM_SMALL.1': STEAM_SMALL[1],
   PENDANT,
+  PENDANT_OFF,
   DESK_LAMP,
+  MONITOR,
+  FRUIT,
 };

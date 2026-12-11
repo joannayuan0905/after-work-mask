@@ -1,57 +1,62 @@
-// 把玩家的回答編成一張溫柔的小卡。不貼標籤、不下判斷，只是把今晚說過的話還給你。
-import { FINAL_LINE, type AnswerKey, type Answers } from './script';
+// 把今天的三張面具和晚上的回答，編成一張溫柔的小卡。
+// 不貼標籤、不下判斷：只說「你那時候是在保護什麼」，再把今晚說過的話還給你。
+import { FINAL_LINE, SLOTS, type Answers, type MaskId, type ReflectKey } from './script';
 
-export const NOTE_ORDER: AnswerKey[] = ['first', 'body', 'drain', 'good', 'useless', 'tired'];
+export const REFLECT_ORDER: ReflectKey[] = ['heavy', 'tonight', 'bare'];
 
-export const NOTE_LINES: Record<AnswerKey, Record<string, string>> = {
-  first: {
-    tea: '先喘口氣，茶還熱著。',
-    thanks: '辛苦了。這句話，也說給你自己聽。',
+export const NOTE_MASK: Record<MaskId, string> = {
+  yes: '說「沒問題，我來」的你，是想當一個靠得住的人。',
+  sched: '說「先看排程」的你，是在替自己留一點力氣。',
+  haha: '說「哈哈最近好忙」的你，是不想讓空氣變僵。',
+  bright: '說「我也很好啊」的你，是想讓見面輕鬆一點。',
+  listen: '一直聽朋友說話的你，是自己的故事還需要一點時間。',
+  sticker: '用貼圖帶過的你，是先把軟軟的地方收好。',
+  fine: '說「別擔心」的你，是在照顧一個很愛你的人。',
+  nod: '說「知道了」的你，是想讓這一天安靜地結束。',
+  dash: '先回房間的你，是還沒準備好回答那個問題。',
+};
+
+export const NOTE_REFLECT: Record<ReflectKey, Record<string, string>> = {
+  heavy: {
+    work: '「小忙而已」的那一刻很重，你還是撐到了下班。',
+    friends: '「最近怎麼樣」很難回答，是因為你很在乎。',
+    family: '在家人面前最想卸下，是因為那裡最想做自己。',
+    unknown: '說不出哪一刻最重，也還是累了一整天。',
   },
-  body: {
-    lie: '今晚想躺著，就讓地板撐住你。',
-    eat: '記得吃一點熱的，坐下來，慢慢吃。',
-    bath: '去洗一個很久的熱水澡，把今天沖掉。',
-    unknown: '還不知道身體想要什麼也沒關係，可以慢慢聽。',
+  tonight: {
+    sleep: '今晚什麼都不回也可以，訊息會等你。',
+    warm: '吃點熱的、洗個熱水澡，讓身體先回到家。',
+    honest: '想說的那句真心話，一句就好，不用很長。',
+    unknown: '今晚不用決定什麼，把茶喝完就好。',
   },
-  drain: {
-    msgs: '訊息可以等一等，你今天已經回得夠多了。',
-    people: '你接住了很多人的心情，現在也接住你自己。',
-    pretend: '假裝了一整天沒事，現在可以不用了。',
-    unknown: '說不出哪裡累，也還是累，這樣就夠了。',
-  },
-  good: {
-    wind: '那陣下班的晚風是真的，你有收到。',
-    thanks: '有人跟你說謝謝，那句話可以收進口袋。',
-    tea: '這杯茶，是今天的一件小小好事。',
-    unknown: '今天平安回到家，也算一件好事。',
-  },
-  useless: {
-    cat: '明天如果可以，就繞點遠路去看貓。',
-    draw: '找一天畫張醜醜的畫，不用給任何人看。',
-    window: '留一點時間，對著窗外發呆。',
-    unknown: '明天的空格先空著，不用急著填。',
-  },
-  tired: {
-    lighter: '累就是累，不需要理由。',
-    strange: '休息會不習慣，但可以慢慢練習。',
-    cry: '想哭的話就哭，眼淚也是在幫忙收拾。',
-    unknown: '今晚就先試著，只是累一下。',
+  bare: {
+    person: '會有一個人，讓你忘記要戴臉。',
+    walk: '散步的時候，路燈不會問你進度。',
+    desk: '這張桌子前面，永遠可以不戴面具。',
+    unknown: '不用戴臉的地方，可以慢慢找。',
   },
 };
 
-export const MANY_UNKNOWNS = '今晚說了好幾次「不知道」，那也是一種誠實。';
+export const MANY_UNKNOWNS = '今晚說了幾次「不知道」，那也是很誠實的回答。';
 
 export function buildNote(answers: Answers): string[] {
   const lines: string[] = [];
+  for (const slot of SLOTS) {
+    const id = answers[slot] as MaskId | undefined;
+    if (id && NOTE_MASK[id]) lines.push(NOTE_MASK[id]);
+  }
   let unknowns = 0;
-  for (const key of NOTE_ORDER) {
+  for (const key of REFLECT_ORDER) {
     const value = answers[key];
     if (value === 'unknown') unknowns++;
-    const line = value ? NOTE_LINES[key][value] : undefined;
+    const line = value ? NOTE_REFLECT[key][value] : undefined;
     if (line) lines.push(line);
   }
-  if (unknowns >= 3) lines.push(MANY_UNKNOWNS);
+  if (unknowns >= 2) lines.push(MANY_UNKNOWNS);
   lines.push(FINAL_LINE);
   return lines;
 }
+
+/** 小卡上要畫的三張面具（依照職場、朋友、家人的順序） */
+export const chosenMasks = (answers: Answers): MaskId[] =>
+  SLOTS.map((s) => answers[s] as MaskId | undefined).filter((x): x is MaskId => Boolean(x));

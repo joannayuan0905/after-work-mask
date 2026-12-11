@@ -11,11 +11,13 @@
   --C: #f0e6d2;
   --A: #e8b25c;
   --G: #f7dc94;
+  --L: #a9c3cc;
   --fs: 24px;
   --lh: 36px;
   --s: 4; /* 畫面整數倍率 */
   --px: calc(var(--s) * 1px);
   --boxw: 784px;
+  --padx: 36px;
   --notch: 4px;
 }
 
@@ -52,9 +54,10 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: calc(var(--px) * 4);
   padding: 8px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
 }
 
 /* 雙層像素邊框：外奶油、內灰藍 */
@@ -88,15 +91,20 @@ body {
     var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n)
   );
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
 }
 .pixel-box-inner {
   --n: var(--notch);
   position: relative;
   background: var(--K);
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   scrollbar-width: none;
-  padding: calc(var(--lh) * 0.5) calc(var(--fs) * 1.5);
+  padding: calc(var(--lh) * 0.5) var(--padx);
   clip-path: polygon(
     var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n),
     100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%,
@@ -104,13 +112,35 @@ body {
   );
 }
 
-#name {
-  color: var(--A);
-}
 #text {
   white-space: pre-wrap;
   word-break: break-all;
   line-break: strict;
+  flex: none;
+}
+#text .ghost {
+  visibility: hidden;
+}
+#text .name.mask {
+  color: var(--A);
+}
+#text .name.person {
+  color: var(--L);
+}
+/* 心裡的聲音 */
+#text.inner {
+  color: var(--L);
+}
+/* 小卡：文字區吃掉剩下的空間、可以捲；按鈕釘在底部 */
+.card .pixel-box-inner {
+  overflow: hidden;
+}
+.card #text {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--D) transparent;
 }
 #text .gold,
 .gold {
@@ -124,6 +154,10 @@ body {
   list-style: none;
   margin: 0;
   padding: 0;
+  flex: none;
+}
+#choices.pending {
+  visibility: hidden;
 }
 #choices li {
   position: relative;
@@ -134,7 +168,17 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 0 calc(var(--fs) * 1.5);
-  margin-top: calc(var(--lh) * 0.5);
+  margin-top: calc(var(--lh) * 0.25);
+  padding-top: calc(var(--lh) * 0.25);
+  border-top: 2px solid var(--D);
+}
+#choices.row li {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+#choices.row .cursor {
+  top: auto;
 }
 
 /* ▶ 游標：Cubic 11 沒有 ▶，所以用像素三角形（每格 = 字型的 1/12） */
@@ -160,6 +204,9 @@ body {
   right: calc(var(--fs) * 0.75);
   bottom: calc(var(--lh) * 0.2);
   visibility: hidden;
+}
+.card #more {
+  bottom: calc(44px + var(--lh) * 0.6);
 }
 #more.on {
   visibility: visible;

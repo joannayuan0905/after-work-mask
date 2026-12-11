@@ -170,12 +170,12 @@ export class Audio {
     }
   }
 
-  /** 打字聲：很輕的濾波三角波，音高略有浮動；面具的聲音低一點 */
-  blip(voice: 'narr' | 'mask') {
+  /** 打字聲：很輕的濾波三角波，音高略有浮動；面具的聲音低一點，白天遇到的人在中間 */
+  blip(voice: 'narr' | 'mask' | 'other') {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
-    const base = voice === 'mask' ? 330 : 520;
+    const base = voice === 'mask' ? 330 : voice === 'other' ? 420 : 520;
     const o = ctx.createOscillator();
     o.type = 'triangle';
     o.frequency.value = base * (1 + (Math.random() - 0.5) * 0.08);
@@ -199,5 +199,75 @@ export class Audio {
     const t = this.ctx.currentTime;
     this.bell(midi(84), t, 0.35, 1.2, this.sfx);
     this.bell(midi(91), t + 0.09, 0.28, 1.6, this.sfx);
+  }
+
+  /** 很短的一小段雜訊（敲擊聲的「喀」） */
+  private noiseBurst(t: number, len: number, freq: number, q: number, vol: number) {
+    const ctx = this.ctx!;
+    const n = Math.ceil(ctx.sampleRate * len);
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.sfx);
+    src.start(t);
+  }
+
+  /** 很短的正弦「咚」，音高往下掉一點（木頭）或維持（陶瓷） */
+  private knock(t: number, freq: number, drop: number, decay: number, vol: number) {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(freq * drop, t + decay);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + decay);
+    o.connect(g);
+    g.connect(this.sfx);
+    o.start(t);
+    o.stop(t + decay + 0.02);
+  }
+
+  /**
+   * 柔和的敲擊聲：
+   * wood＝面具放上木頭桌、從牆上取下；ceramic＝面具「喀」一聲戴上；
+   * lift＝戴上前那一下很輕的摩擦；switch＝檯燈開關。
+   */
+  click(kind: 'wood' | 'ceramic' | 'lift' | 'switch') {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + 0.005;
+    if (kind === 'wood') {
+      this.noiseBurst(t, 0.03, 900, 3, 0.9);
+      this.knock(t, 420, 0.8, 0.09, 0.45);
+    } else if (kind === 'ceramic') {
+      this.noiseBurst(t, 0.015, 3200, 6, 0.6);
+      this.knock(t, 1850, 1, 0.16, 0.18);
+      this.knock(t, 2790, 1, 0.08, 0.08);
+    } else if (kind === 'lift') {
+      this.noiseBurst(t, 0.05, 1600, 1.2, 0.25);
+    } else {
+      this.noiseBurst(t, 0.012, 2400, 4, 0.7);
+      this.knock(t, 1200, 0.7, 0.04, 0.25);
+    }
+  }
+
+  /** 時間標題卡：三聲很輕的音樂盒鈴（F 大調的 F–A–C，跟背景音樂同調） */
+  cardChime() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.02;
+    this.bell(midi(77), t, 0.16, 1.4, this.sfx);
+    this.bell(midi(81), t + 0.14, 0.14, 1.4, this.sfx);
+    this.bell(midi(84), t + 0.28, 0.13, 2.0, this.sfx);
   }
 }

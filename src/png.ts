@@ -1,7 +1,7 @@
 // 把小卡畫成 PNG：先在 1 倍大小用 12px 的 Cubic 11 畫字，
 // 把抗鋸齒的半透明像素全部二值化（≥50% 就填滿），再用最近鄰放大 3 倍——完全沒有模糊邊。
 import { paintSprite } from './art';
-import { MASK_SMALL, PAL } from './sprites';
+import { MASK_SMALL, PAL, type MaskId } from './sprites';
 
 const FONT = '12px Cubic11, "Noto Sans CJK TC", sans-serif';
 const UNIT = 3;
@@ -29,7 +29,7 @@ function notch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.fillRect(x, y + n, w, h - 2 * n);
 }
 
-export async function savePng(title: string, lines: string[], gameTitle: string) {
+export async function savePng(title: string, lines: string[], gameTitle: string, masks: MaskId[]) {
   await document.fonts?.load(FONT).catch(() => undefined);
 
   const measure = document.createElement('canvas').getContext('2d')!;
@@ -37,7 +37,7 @@ export async function savePng(title: string, lines: string[], gameTitle: string)
   const textW = W - PAD * 2;
   const body = lines.map((l, i) => ({ rows: wrap(measure, l, textW), gold: i === lines.length - 1 }));
   const rowCount = body.reduce((a, b) => a + b.rows.length, 0);
-  const H = PAD + 14 + 6 + LH + 6 + rowCount * LH + (lines.length - 1) * 4 + 10 + LH + PAD;
+  const H = PAD + 9 + 8 + LH + 6 + rowCount * LH + (lines.length - 1) * 4 + 10 + LH + PAD;
 
   // 1 倍底圖
   const base = document.createElement('canvas');
@@ -50,7 +50,11 @@ export async function savePng(title: string, lines: string[], gameTitle: string)
   notch(b, 2, 2, W - 4, H - 4, 2, PAL.C);
   notch(b, 4, 4, W - 8, H - 8, 2, PAL.D);
   notch(b, 5, 5, W - 10, H - 10, 2, PAL.K);
-  paintSprite(b, MASK_SMALL.rest, Math.floor((W - 13) / 2), PAD, 1);
+  // 今天戴過的三張面具，並排在最上面
+  const mw = 11,
+    gap = 4;
+  const total = masks.length * mw + (masks.length - 1) * gap;
+  masks.forEach((id, i) => paintSprite(b, MASK_SMALL[id], Math.floor((W - total) / 2) + i * (mw + gap), PAD, 1));
 
   // 文字層（透明底），之後二值化
   const t = document.createElement('canvas');
@@ -59,7 +63,7 @@ export async function savePng(title: string, lines: string[], gameTitle: string)
   const tc = t.getContext('2d')!;
   tc.font = FONT;
   tc.textBaseline = 'top';
-  let y = PAD + 14 + 6;
+  let y = PAD + 9 + 8;
   const center = (s: string) => Math.round((W - tc.measureText(s).width) / 2);
   tc.fillStyle = PAL.G;
   tc.fillText(title, center(title), y);

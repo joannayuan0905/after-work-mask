@@ -1,0 +1,206 @@
+@font-face {
+  font-family: 'Cubic11';
+  src: url('/fonts/Cubic_11.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --K: #151626;
+  --S: #252842;
+  --D: #3d4366;
+  --C: #f0e6d2;
+  --A: #e8b25c;
+  --G: #f7dc94;
+  --fs: 24px;
+  --lh: 36px;
+  --s: 4; /* 畫面整數倍率 */
+  --px: calc(var(--s) * 1px);
+  --boxw: 784px;
+  --notch: 4px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--K);
+  color: var(--C);
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: 'Cubic11', 'Noto Sans CJK TC', 'Noto Sans TC', sans-serif;
+  font-size: var(--fs);
+  line-height: var(--lh);
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  font-smooth: never;
+  text-rendering: optimizeSpeed;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--px) * 4);
+  padding: 8px;
+}
+
+/* 雙層像素邊框：外奶油、內灰藍 */
+.frame-outer {
+  background: var(--C);
+  padding: var(--px);
+  flex: none;
+}
+.frame-inner {
+  background: var(--D);
+  padding: var(--px);
+}
+#art {
+  display: block;
+  width: calc(96 * var(--px));
+  height: calc(96 * var(--px));
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* 日式復古 RPG 對話框：4px 奶油邊框，像素缺角 */
+.pixel-box {
+  --n: var(--notch);
+  width: var(--boxw);
+  flex: none;
+  background: var(--C);
+  padding: 4px;
+  clip-path: polygon(
+    var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n),
+    100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%,
+    var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n)
+  );
+  cursor: pointer;
+}
+.pixel-box-inner {
+  --n: var(--notch);
+  position: relative;
+  background: var(--K);
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: calc(var(--lh) * 0.5) calc(var(--fs) * 1.5);
+  clip-path: polygon(
+    var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n),
+    100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%,
+    var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n)), 0 var(--n), var(--n) var(--n)
+  );
+}
+
+#name {
+  color: var(--A);
+}
+#text {
+  white-space: pre-wrap;
+  word-break: break-all;
+  line-break: strict;
+}
+#text .gold,
+.gold {
+  color: var(--G);
+}
+#text .dim {
+  color: #3d4366;
+}
+
+#choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#choices li {
+  position: relative;
+  padding-left: calc(var(--fs) * 1.25);
+  cursor: pointer;
+}
+#choices.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--fs) * 1.5);
+  margin-top: calc(var(--lh) * 0.5);
+}
+
+/* ▶ 游標：Cubic 11 沒有 ▶，所以用像素三角形（每格 = 字型的 1/12） */
+.cursor {
+  position: absolute;
+  left: 0;
+  top: calc((var(--lh) - var(--fs) * 0.75) / 2);
+  width: calc(var(--fs) * 5 / 12);
+  height: calc(var(--fs) * 9 / 12);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23f0e6d2' d='M0 0h1v9H0zM1 1h1v7H1zM2 2h1v5H2zM3 3h1v3H3zM4 4h1v1H4z'/%3E%3C/svg%3E")
+    no-repeat center / 100% 100%;
+  visibility: hidden;
+}
+#choices li.sel .cursor {
+  visibility: visible;
+}
+#choices li.sel {
+  color: var(--G);
+}
+
+#more {
+  position: absolute;
+  right: calc(var(--fs) * 0.75);
+  bottom: calc(var(--lh) * 0.2);
+  visibility: hidden;
+}
+#more.on {
+  visibility: visible;
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    visibility: hidden;
+  }
+}
+.blink {
+  animation: blink 1.2s steps(1) infinite;
+}
+
+.title {
+  color: var(--G);
+}
+.small {
+  font-size: calc(var(--fs) / 2);
+  line-height: calc(var(--lh) / 2);
+  color: var(--D);
+}
+
+#mute {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  line-height: 40px;
+  cursor: pointer;
+  opacity: 0.55;
+  filter: grayscale(0.4);
+  z-index: 5;
+}
+#mute:hover,
+#mute:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--D);
+}

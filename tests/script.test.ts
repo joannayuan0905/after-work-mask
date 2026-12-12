@@ -12,11 +12,13 @@ import {
   type Answers,
   type SceneId,
 } from '../src/script';
-import { buildNote, chosenMasks, MANY_UNKNOWNS, NOTE_MASK, NOTE_REFLECT, REFLECT_ORDER } from '../src/note';
+import { buildNote, chosenMasks, MANY_UNKNOWNS, NOTE_MASK, NOTE_OPEN, NOTE_REFLECT, REFLECT_ORDER } from '../src/note';
 import { MASK_IDS, MASK_MED, MASK_SMALL, PAL, SPRITES } from '../src/sprites';
-import { PixelBuffer, drawScene, initialState, type SceneState } from '../src/art';
+import { KEYS, PixelBuffer, drawScene, initialState, type SceneState } from '../src/art';
 
 const ids = Object.keys(story);
+/** 半形字算半格（和 main.ts 的估算一致） */
+const width = (t: string) => [...t].reduce((a, c) => a + (c.charCodeAt(0) < 0x2e80 && c !== '…' && c !== '—' ? 0.5 : 1), 0);
 const edges = (id: string): string[] => {
   const node = story[id];
   return [...(node.choices ?? []).map((c) => c.to), ...(node.next ? [node.next] : [])];
@@ -107,7 +109,7 @@ describe('劇本節點圖', () => {
 
   it('時間標題卡的格式與順序', () => {
     const cards = ['prologue', 'office', 'friends', 'family', 'room'].map((id) => story[id].card);
-    expect(cards).toEqual(['07:50 · 出門前', '17:40 · 辦公室', '19:30 · 聚會', '21:15 · 客廳', '22:40 · 回到房間']);
+    expect(cards).toEqual(['07:50 · 出門前', '17:40 · 辦公室', '19:30 · 咖啡廳', '21:15 · 客廳', '22:40 · 回到房間']);
     for (const id of ids) if (story[id].card) expect(story[id].card).toMatch(/^\d\d:\d\d · \S+$/);
   });
 
@@ -120,22 +122,45 @@ describe('劇本節點圖', () => {
       for (const c of choices) {
         const m = MASKS[c.set.value as keyof typeof MASKS];
         expect(m.slot).toBe(slot);
-        expect(c.label).toContain(m.name);
-        expect(c.label).toContain(m.quote);
-        // 戴上之後，那張面具會開口說話
+        // 格式：【面具名】「說出口的那一句」——名字和台詞分開
+        expect(c.label).toBe(`【${m.name}】「${m.quote}」`);
+        expect(c.mask).toBe(c.set.value);
+        // 戴上之後，說出口的就是選項上那一句
         const first = story[c.to].lines[0];
         expect(first.who, c.to).toBe('mask');
         expect(first.slot, c.to).toBe(slot);
+        expect(first.text, c.to).toBe(m.quote);
       }
     }
   });
 
-  it('白天場景的原話都在', () => {
+  it('白天場景的關鍵台詞都在', () => {
     const all = ids.flatMap((id) => story[id].lines.map((l) => (typeof l.text === 'string' ? l.text : '')));
-    expect(all).toContain('小忙而已，明天前應該還好吧？');
-    expect(all).toContain('你最近過得怎麼樣？感覺都沒什麼動靜。');
-    expect(all.join('')).toContain('工作別太累');
+    expect(all.join('')).toContain('應該很快吧');
+    expect(all).toContain('你最近過得怎麼樣？');
+    expect(all).toContain('感覺好久沒聽你聊工作以外的事了。');
+    expect(all.join('')).toContain('吃飽沒');
     expect(all).toContain('原來我不是愛演，我只是……');
+  });
+
+  it('面對面的場景裡，面具選項都是說出口的話：沒有傳訊息、貼圖，也沒有用引號包起來的動作描述', () => {
+    for (const id of Object.keys(MASKS) as (keyof typeof MASKS)[]) {
+      const q = MASKS[id].quote;
+      expect(q, id).not.toMatch(/貼圖|傳訊|已讀|按讚|專心聽|點頭|微笑/);
+      expect(q, id).toMatch(/[。！？]$/);
+      expect([...MASKS[id].name].length, id).toBeLessThanOrEqual(5);
+      // 375px 手機：【名字】一行，「台詞」一行放 10 個全形字、兩行內放得下
+      expect([...`「${q}」`].length, id).toBeLessThanOrEqual(16);
+      // 桌機：【名字】「台詞」一行放得下
+      expect([...`【${MASKS[id].name}】「${q}」`].length, id).toBeLessThanOrEqual(22);
+    }
+  });
+
+  it('面具選項前的最後一句很短（手機上一行），問題和三個選項才放得進對話框', () => {
+    for (const id of ['office', 'friends', 'family']) {
+      const last = story[id].lines.at(-1)!;
+      expect(width(lineText(last, {})), id).toBeLessThanOrEqual(10);
+    }
   });
 
   it('回家後的每一題都有「其實我也不知道」的誠實選項', () => {
@@ -186,10 +211,11 @@ describe('今晚留給自己的幾句話', () => {
     for (const a of combos) {
       const note = buildNote(a);
       const unknowns = REFLECT_ORDER.filter((k) => a[k] === 'unknown').length;
-      expect(note.length).toBe(3 + 3 + (unknowns >= 2 ? 1 : 0) + 1);
-      // 先說三張面具（依序），再說今晚的回答，最後一句固定
-      expect(note.slice(0, 3)).toEqual(SLOTS.map((s) => NOTE_MASK[a[s] as keyof typeof NOTE_MASK]));
-      expect(note.slice(3, 6)).toEqual(REFLECT_ORDER.map((k) => NOTE_REFLECT[k][a[k]!]));
+      expect(note.length).toBe(1 + 3 + 3 + (unknowns >= 2 ? 1 : 0) + 1);
+      // 開頭一句，先說三張面具（依序），再說今晚的回答，最後一句固定
+      expect(note[0]).toBe(NOTE_OPEN);
+      expect(note.slice(1, 4)).toEqual(SLOTS.map((s) => NOTE_MASK[a[s] as keyof typeof NOTE_MASK]));
+      expect(note.slice(4, 7)).toEqual(REFLECT_ORDER.map((k) => NOTE_REFLECT[k][a[k]!]));
       expect(note.includes(MANY_UNKNOWNS)).toBe(unknowns >= 2);
       expect(note.at(-1)).toBe(FINAL_LINE);
       for (const line of note) {
@@ -206,13 +232,55 @@ describe('今晚留給自己的幾句話', () => {
   });
 
   it('小卡不貼標籤、不說教', () => {
-    const banned = /應該|必須|焦慮|憂鬱|症|假裝的你|虛偽|你要學會/;
-    for (const s of [...Object.values(NOTE_MASK), ...REFLECT_ORDER.flatMap((k) => Object.values(NOTE_REFLECT[k]))])
+    const banned = /應該|必須|焦慮|憂鬱|症|假裝的你|虛偽|你要學會|療癒|擁抱自己|內在小孩|做自己就好|勇敢/;
+    for (const s of [NOTE_OPEN, MANY_UNKNOWNS, ...Object.values(NOTE_MASK), ...REFLECT_ORDER.flatMap((k) => Object.values(NOTE_REFLECT[k]))])
       expect(s).not.toMatch(banned);
   });
 });
 
 describe('像素精靈與場景', () => {
+  it('坐著的人腳踩地板；椅子的腳落在地板上方那一列，而且和地板不同色', () => {
+    const cv = new PixelBuffer();
+    const at = (x: number, y: number) => KEYS[cv.buf[y * 96 + x]];
+    const masks = { work: 'yes', friends: 'ask', family: 'fine' } as SceneState['masks'];
+    // [場景, 人物左上 x, 椅子／沙發腳的 x]
+    const cases: [SceneId, number, number[]][] = [
+      ['office', 3, [5, 9]],
+      ['friends', 14, [16, 26]],
+      ['friends', 65, [81, 71]],
+      ['home', 14, [16, 26]],
+      ['end', 21, [23, 33]],
+    ];
+    for (const [scene, x, legs] of cases) {
+      drawScene(cv, scene, { ...initialState(), masks, wearing: 'yes' });
+      const floor = at(1, 90);
+      // 鞋底（深棕輪廓）就在地板線上面一列
+      const shoe = scene === 'friends' && x === 65 ? x + 2 : x + 15;
+      expect(at(shoe, 79), `${scene}@${x} 鞋底`).toBe('H');
+      for (const lx of legs) {
+        expect(at(lx, 79), `${scene}@${x} 椅腳 ${lx}`).not.toBe(floor);
+        expect(at(lx, 78), `${scene}@${x} 椅腳 ${lx}`).not.toBe(at(lx, 50));
+      }
+    }
+  });
+
+  it('燈光都是暖色：咖啡廳、客廳、房間的光錐用琥珀／柔金，不是深木色', () => {
+    const cv = new PixelBuffer();
+    const at = (x: number, y: number) => KEYS[cv.buf[y * 96 + x]];
+    const warm = ['A', 'G', 'C'];
+    const probes: [SceneId, number, number][] = [
+      ['friends', 47, 45],
+      ['family', 8, 50],
+      ['home', 67, 45],
+      ['end', 67, 45],
+      ['close', 17, 62],
+    ];
+    for (const [scene, x, y] of probes) {
+      drawScene(cv, scene, { ...initialState() });
+      expect(warm, `${scene} (${x},${y}) = ${at(x, y)}`).toContain(at(x, y));
+    }
+  });
+
   it('每個精靈每列等寬、只用調色盤裡的顏色', () => {
     const keys = Object.keys(PAL).join('');
     const re = new RegExp(`^[.${keys}]+$`);

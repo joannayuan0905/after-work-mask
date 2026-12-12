@@ -23,6 +23,8 @@ import {
   UI,
   isSlot,
   lineText,
+  maskSay,
+  maskTag,
   story,
   type Answers,
   type Choice,
@@ -212,6 +214,13 @@ function allLineTexts(line: Line): string[] {
 const MAX_NAME = Math.max(...Object.values(MASKS).map((m) => width(m.name)), ...Object.values(NAMES).map(width)) + 1;
 const shown = (l: Line, t: string) => (l.who === 'me' ? `（${t}）` : t);
 
+/** 窄螢幕：面具選項的【名字】一行、說出口的那句另起一行（和 CSS 的 #box.split 一致） */
+const SPLIT_BELOW_CPL = 20;
+function choiceRows(c: Choice, cpl: number, rows: (s: string, indent?: number) => number) {
+  if (!c.mask || cpl >= SPLIT_BELOW_CPL) return rows(c.label, 1.25);
+  return rows(maskTag(c.mask), 1.25) + rows(maskSay(c.mask), 1.25);
+}
+
 function layout() {
   const vw = window.visualViewport?.width ?? window.innerWidth;
   const vh = window.visualViewport?.height ?? window.innerHeight;
@@ -234,7 +243,7 @@ function layout() {
       if (node.choices) {
         const last = node.lines[node.lines.length - 1];
         const q = Math.max(...allLineTexts(last).map((t) => rows(shown(last, t), last.who === 'mask' ? MAX_NAME : 0)));
-        need = Math.max(need, q + node.choices.reduce((a, c) => a + rows(c.label, 1.25), 0));
+        need = Math.max(need, q + node.choices.reduce((a, c) => a + choiceRows(c, cpl, rows), 0));
       }
     }
   }
@@ -258,6 +267,7 @@ function layout() {
   root.setProperty('--lh', `${lh}px`);
   root.setProperty('--padx', `${padX}px`);
   root.setProperty('--boxw', `${boxw}px`);
+  box.classList.toggle('split', cpl < SPLIT_BELOW_CPL);
   stage.style.paddingTop = `${top}px`;
   if (mode === 'card') {
     // 小卡：固定高度，按鈕釘在底部，文字太長就在上面捲
@@ -297,7 +307,7 @@ let nodeId = START;
 let lines: Line[] = [];
 let lineIdx = 0;
 let sel = 0;
-let options: { label: string; act: () => void }[] = [];
+let options: { label: string; tag?: string; say?: string; act: () => void }[] = [];
 let optionsShownAt = 0;
 let typing: { full: string; i: number; timer: number; voice: 'narr' | 'mask' | 'other'; vis: HTMLElement; ghost: HTMLElement } | null =
   null;
@@ -384,7 +394,15 @@ function renderOptions(row = false, pending = false) {
       const cur = document.createElement('span');
       cur.className = 'cursor';
       const label = document.createElement('span');
-      label.textContent = o.label;
+      if (o.tag && o.say) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = o.tag;
+        const say = document.createElement('span');
+        say.className = 'say';
+        say.textContent = o.say;
+        label.append(tag, say);
+      } else label.textContent = o.label;
       li.append(cur, label);
       li.addEventListener('pointerenter', (e) => {
         if (e.pointerType === 'mouse') select(i);
@@ -414,6 +432,7 @@ function select(i: number) {
 function prepareChoices(choices: Choice[]) {
   options = choices.map((c) => ({
     label: c.label,
+    ...(c.mask ? { tag: maskTag(c.mask), say: maskSay(c.mask) } : {}),
     act: () => void choose(c),
   }));
   renderOptions(false, true);

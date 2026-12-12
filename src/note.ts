@@ -1,46 +1,49 @@
-// 把今天的三張面具和晚上的回答，編成一張溫柔的小卡。
-// 不貼標籤、不下判斷：只說「你那時候是在保護什麼」，再把今晚說過的話還給你。
+// 把今天的三張面具和晚上的回答，寫成一封只給自己的短信。
+// 不貼標籤、不下判斷、不教你怎麼做：只說出你那時候在扛什麼，再把今晚說過的話還給你。
 import { FINAL_LINE, SLOTS, type Answers, type MaskId, type ReflectKey } from './script';
 
 export const REFLECT_ORDER: ReflectKey[] = ['heavy', 'tonight', 'bare'];
 
+/** 開頭：每一張小卡都一樣 */
+export const NOTE_OPEN = '你今天說了很多句話。這幾句，只說給你聽。';
+
 export const NOTE_MASK: Record<MaskId, string> = {
-  yes: '說「沒問題，我來」的你，是想當一個靠得住的人。',
-  sched: '說「先看排程」的你，是在替自己留一點力氣。',
-  haha: '說「哈哈最近好忙」的你，是不想讓空氣變僵。',
-  bright: '說「我也很好啊」的你，是想讓見面輕鬆一點。',
-  listen: '一直聽朋友說話的你，是自己的故事還需要一點時間。',
-  sticker: '用貼圖帶過的你，是先把軟軟的地方收好。',
-  fine: '說「別擔心」的你，是在照顧一個很愛你的人。',
-  nod: '說「知道了」的你，是想讓這一天安靜地結束。',
-  dash: '先回房間的你，是還沒準備好回答那個問題。',
+  yes: '你答應得那麼漂亮，熬夜的卻是你。今晚，也替那個人倒一杯水。',
+  sched: '說「最快明天下午」的時候，你手心有汗。那是你第一次，把自己排進行程裡。',
+  haha: '你把一個「不」笑成了「盡量」。那個笑很體貼，只是它不必每次都由你來笑。',
+  bright: '你給了朋友一個很亮的晚上。哪天你暗暗地去見她，她也還會在。',
+  ask: '你問「後來咧」的時候是真心的。總有一天，也輪到她問你的後來。',
+  joke: '你用一塊蛋糕把自己帶過去。她有吃出來，她只是陪你吃完。',
+  fine: '「我都很好」是你送媽媽的。這張小卡，是送你自己的。',
+  nod: '那幾個「嗯」，裝了愛，也裝了累。兩樣都很重，你都帶回家了。',
+  dash: '你先回了房間。那個問題不會跑掉，你也不用今晚就有答案。',
 };
 
 export const NOTE_REFLECT: Record<ReflectKey, Record<string, string>> = {
   heavy: {
-    work: '「小忙而已」的那一刻很重，你還是撐到了下班。',
-    friends: '「最近怎麼樣」很難回答，是因為你很在乎。',
-    family: '在家人面前最想卸下，是因為那裡最想做自己。',
-    unknown: '說不出哪一刻最重，也還是累了一整天。',
+    work: '那件「很快」的事，一點都不快。你還是做了，我看見了。',
+    friends: '最難開口的地方，通常是最在乎的地方。',
+    family: '最想在家裡卸下臉，是因為你想在那裡被認出來。',
+    unknown: '說不出哪一刻最重，是因為你扛了一整天。',
   },
   tonight: {
-    sleep: '今晚什麼都不回也可以，訊息會等你。',
-    warm: '吃點熱的、洗個熱水澡，讓身體先回到家。',
-    honest: '想說的那句真心話，一句就好，不用很長。',
-    unknown: '今晚不用決定什麼，把茶喝完就好。',
+    sleep: '今晚什麼都不回也沒關係。訊息會等你，世界也會。',
+    warm: '吃點熱的，泡個熱水澡。身體先回到家，心會慢一點跟上。',
+    honest: '那句真心話，一句就好。寫得不好也沒關係，是真的就好。',
+    unknown: '你今天替很多人決定了很多事。今晚，有一件事不用決定。',
   },
   bare: {
-    person: '會有一個人，讓你忘記要戴臉。',
-    walk: '散步的時候，路燈不會問你進度。',
-    desk: '這張桌子前面，永遠可以不戴面具。',
-    unknown: '不用戴臉的地方，可以慢慢找。',
+    person: '會有一個人，讓你忘記自己有戴臉。你值得等到那個人。',
+    walk: '走路回家的那一段是你的。路燈不會問你進度。',
+    desk: '這張桌子、這盞燈，每天晚上都在。不用預約，也不用打扮。',
+    unknown: '不用戴臉的地方還沒找到，代表你還在找。這樣很好。',
   },
 };
 
-export const MANY_UNKNOWNS = '今晚說了幾次「不知道」，那也是很誠實的回答。';
+export const MANY_UNKNOWNS = '今晚你說了好幾次「不知道」。那是你今天最誠實的幾句話。';
 
 export function buildNote(answers: Answers): string[] {
-  const lines: string[] = [];
+  const lines: string[] = [NOTE_OPEN];
   for (const slot of SLOTS) {
     const id = answers[slot] as MaskId | undefined;
     if (id && NOTE_MASK[id]) lines.push(NOTE_MASK[id]);

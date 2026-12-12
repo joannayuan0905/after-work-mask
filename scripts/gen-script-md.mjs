@@ -12,7 +12,7 @@ await server.close();
 const SCENE = {
   morning: '早晨，門邊的面具牆',
   office: '辦公室，傍晚（冷色調）',
-  friends: '咖啡店，晚上（暖色調）',
+  friends: '咖啡廳，晚上（暖色調，琥珀吊燈）',
   family: '客廳，夜（媽媽在沙發上）',
   home: '回到房間（遠景）：黃昏 → 夜、開燈、放下面具',
   close: '桌上特寫：檯燈、熱茶、三張面具',
@@ -41,13 +41,14 @@ const who = (l) => {
   if (NAMES[l.who]) return `**${NAMES[l.who]}**：`;
   return '';
 };
-const sample = { work: 'yes', friends: 'listen', family: 'fine' };
+const sample = { work: 'yes', friends: 'ask', family: 'fine' };
 
-let md = `# 《${TITLE}》劇本（v2）\n\n> 本檔由 \`npm run script:md\` 從 \`src/script.ts\` 自動產生。遊戲內的劇本資料以 \`src/script.ts\` 為準。\n\n`;
+let md = `# 《${TITLE}》劇本（v3）\n\n> 本檔由 \`npm run script:md\` 從 \`src/script.ts\` 自動產生。遊戲內的劇本資料以 \`src/script.ts\` 為準。\n\n`;
 md += `- 旁白＝第二人稱敘述；（括號）＝心裡的聲音。\n`;
 md += `- **職場／朋友／家人的面具**＝那一格你選的面具（白天戴在臉上時，就是你說出口的話；晚上在桌上時，它自己開口）。\n`;
+md += `- 白天的選項格式：【面具名】「說出口的那一句」。每一句都是在那個場景裡、對著那個人，真的會說出口的話。\n`;
 md += `- （若…）＝只在特定選擇後出現的台詞；〔…〕＝畫面上的小動作。\n- 有「時間標題卡」的節點用百葉窗轉場，其他換鏡頭用四段暗場。\n\n`;
-md += `## 九張面具\n\n| 場景 | 面具 | 會說的那一句 | 「原來我不是愛演，我只是……」 |\n| --- | --- | --- | --- |\n`;
+md += `## 九張面具\n\n| 場景 | 面具 | 說出口的那一句 | 「原來我不是愛演，我只是……」 |\n| --- | --- | --- | --- |\n`;
 for (const s of SLOTS) for (const id of SLOT_MASKS[s]) md += `| ${SLOT_NAME[s]} | ${MASKS[id].name} | 「${MASKS[id].quote}」 | ${MASKS[id].because} |\n`;
 md += '\n';
 

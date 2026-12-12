@@ -198,6 +198,16 @@ body {
 #choices li.sel {
   color: var(--G);
 }
+/* 面具選項：【名字】是面具（琥珀色），「台詞」才是說出口的話；窄螢幕時台詞另起一行（兩行內） */
+#choices .tag {
+  color: var(--A);
+}
+#choices li.sel .tag {
+  color: var(--G);
+}
+#box.split #choices .say {
+  display: block;
+}
 
 #more {
   position: absolute;

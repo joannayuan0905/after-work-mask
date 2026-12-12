@@ -29,8 +29,8 @@ export const recolor = (rows: string[], map: Partial<Record<Key, Key>>) =>
   rows.map((r) => r.replace(/[^.]/g, (c) => map[c as Key] ?? c));
 
 // ───────────────────────── 九張面具
-export type MaskId = 'yes' | 'sched' | 'haha' | 'bright' | 'listen' | 'sticker' | 'fine' | 'nod' | 'dash';
-export const MASK_IDS: MaskId[] = ['yes', 'sched', 'haha', 'bright', 'listen', 'sticker', 'fine', 'nod', 'dash'];
+export type MaskId = 'yes' | 'sched' | 'haha' | 'bright' | 'ask' | 'joke' | 'fine' | 'nod' | 'dash';
+export const MASK_IDS: MaskId[] = ['yes', 'sched', 'haha', 'bright', 'ask', 'joke', 'fine', 'nod', 'dash'];
 
 // 小面具（11×9）：戴在臉上、遠景桌上、牆上。中間 7×5 是表情，'.' = 奶油白。
 const SMALL_TOP = ['..HHHHHHH..', '.HCCCCCCCH.'];
@@ -48,7 +48,7 @@ interface FaceDef {
 }
 
 const FACES: Record<MaskId | 'rest', FaceDef> = {
-  // 「沒問題，我來」笑臉面具：彎彎笑眼＋張得很開的笑
+  // 「好啊，明天早上前給你。」笑臉面具：彎彎笑眼＋張得很開的笑
   yes: {
     small: `
 .H...H.
@@ -65,7 +65,7 @@ PP.......PP
 ...HPPPH...
 ....HHH....`,
   },
-  // 「先看排程」專業冷靜面具：細框眼鏡＋一字嘴
+  // 「我還卡兩件，最快明天下午。」冷靜面具：細框眼鏡＋一字嘴
   sched: {
     small: `
 DDD.DDD
@@ -82,7 +82,7 @@ DDD.DDD
 ...HHHHH...
 ...........`,
   },
-  // 「哈哈最近好忙」打圓場微笑面具：瞇眼笑＋一滴汗
+  // 「哈哈很會挑時間欸，我盡量。」圓場面具：瞇眼笑＋一滴汗
   haha: {
     small: `
 .H...H.
@@ -108,7 +108,7 @@ PP.......PP
       [12, 3, 'D'],
     ],
   },
-  // 「我也很好啊！」開朗報喜面具：星星眼＋大笑
+  // 「很好啊！忙歸忙，但很充實。」報喜面具：星星眼＋大笑
   bright: {
     small: `
 .A...A.
@@ -125,8 +125,8 @@ AAA.AAA
 ...HPPPH...
 ....HHH....`,
   },
-  // 「專心聽你說」好聽眾面具：圓圓的大眼睛＋小小的 o
-  listen: {
+  // 「先別講我，你跟阿哲後來咧？」反問面具：睜大的好奇眼睛＋小小的 o
+  ask: {
     small: `
 HH...HH
 HH...HH
@@ -142,8 +142,8 @@ PP.......PP
 ....H.H....
 .....H.....`,
   },
-  // 「貼圖先帶過」輕巧抽離面具：眨一隻眼＋貓咪嘴
-  sticker: {
+  // 「哪有以外啦。要不要點蛋糕？」自嘲面具：眨一隻眼＋貓咪嘴
+  joke: {
     small: `
 .H...H.
 .H..H..
@@ -159,7 +159,7 @@ VV.......VV
 ....H.H....
 ...........`,
   },
-  // 「別擔心，我都很好」懂事報平安面具：溫柔閉眼＋小小的笑
+  // 「有吃啦，我很好，你別擔心。」懂事面具：溫柔閉眼＋小小的笑
   fine: {
     small: `
 H.H.H.H
@@ -176,7 +176,7 @@ PP.......PP
 ....HHH....
 ...........`,
   },
-  // 「嗯嗯好、知道了」溫順點頭面具：垂下的眼睛（畫的時候會往下點）
+  // 「嗯嗯，我知道，我會想。」點頭面具：垂下的眼睛（畫的時候會往下點）
   nod: {
     small: `
 .......
@@ -193,7 +193,7 @@ PP.......PP
 ....HHH....
 ...........`,
   },
-  // 「等下還有事」禮貌快閃面具：眼睛往旁邊瞄（門的方向）
+  // 「我先去洗澡，等下要回訊息。」快閃面具：眼睛往旁邊瞄（門的方向）
   dash: {
     small: `
 .......
@@ -341,6 +341,10 @@ const BODY_SIT = g(`
 .....HHHHHHHHHDDDH
 ..............HDDH
 ..............HDDH
+..............HDDH
+..............HDDH
+..............HDDH
+..............HDDH
 .............HWWWH
 .............HHHHH
 `);
@@ -383,6 +387,56 @@ export const CHIBI_STAND = [...HEAD_R, ...BODY_STAND];
 export const LEAD_STAND = flip([...HEAD_LEAD, ...BODY_LEAD]);
 export const FRIEND_SIT = flip([...HEAD_FRIEND, ...recolor(BODY_SIT, { V: 'A', v: 'M' })]);
 export const MOM_SIT = [...HEAD_MOM, ...recolor(BODY_SIT, { V: 'R', v: 'M' })];
+/** 坐姿人物的高度：放在 floorY - SIT_H，腳剛好踩在地板上；椅面在 SIT_SEAT 那一列 */
+export const SIT_H = CHIBI_SIT.length;
+export const SIT_SEAT = HEAD_R.length + 8;
+
+// ───────────────────────── 椅子（面向右：椅背在左；坐姿人物放在同一個 x，椅子放在 floorY - CHAIR.length）
+// 木頭咖啡椅：中木＋深棕輪廓，四隻腳都踩在地上
+export const CHAIR = g(`
+.HHH..............
+.HMH..............
+.HMH..............
+.HMH..............
+.HMH..............
+.HMH..............
+.HMH..............
+.HMH..............
+.HMH..............
+.HMH..............
+.HMHHHHHHHHHHHHH..
+.HMMMMMMMMMMMMMMH.
+.HHHHHHHHHHHHHHHH.
+.HMH.......HMH....
+.HMH.......HMH....
+.HMH.......HMH....
+.HMHHHHHHHHHMH....
+.HMH.......HMH....
+.HHH.......HHH....
+`);
+// 辦公椅：霧藍椅墊＋深靛骨架、五爪腳
+export const OFFICE_CHAIR = g(`
+KKKK..............
+KBBK..............
+KBBK..............
+KBBK..............
+KBBK..............
+KBBK..............
+KBBK..............
+KBBK..............
+KKKK..............
+.KK...............
+.KKKKKKKKKKKKKKK..
+.KBBBBBBBBBBBBBBK.
+.KKKKKKKKKKKKKKKK.
+.......KSK........
+.......KSK........
+.......KSK........
+.......KSK........
+..KKKKKKKKKKKKK...
+..K.....K.....K...
+`);
+
 /** 小面具戴在頭上的位置（相對於人物精靈左上角；面向右） */
 export const FACE_AT = { x: 5, y: 8 };
 export const HEAD_ROWS = HEAD_R.length;
@@ -528,7 +582,7 @@ HHHHHHHHHHHHHH
 ....HHHHHH....
 `);
 
-// ── 柳丁盤（客廳）
+// ── 橘子盤（客廳）
 export const FRUIT = g(`
 ..HHH.HHH..
 .HAAAHAAAH.
@@ -559,4 +613,6 @@ export const SPRITES: Record<string, string[]> = {
   DESK_LAMP,
   MONITOR,
   FRUIT,
+  CHAIR,
+  OFFICE_CHAIR,
 };

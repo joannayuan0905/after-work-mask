@@ -24,6 +24,9 @@ import {
   DESK_LAMP,
   MONITOR,
   FRUIT,
+  CHAIR,
+  OFFICE_CHAIR,
+  SIT_H,
   MASK_IDS,
   flip,
 } from './sprites';
@@ -208,6 +211,14 @@ function faceMask(cv: PixelBuffer, s: SceneState, fx: number, fy: number, mirror
   }
 }
 
+/** 椅子＋坐在上面的人：腳踩地板、椅子四腳落地，地上一排棋盤格影子。facingLeft = 面向左（椅背在右）。 */
+function seated(cv: PixelBuffer, x: number, floorY: number, person: string[], chair: string[], facingLeft = false, shadow: Key = 'H') {
+  cv.checker(x + 1, floorY + 1, x + 16, floorY + 1, shadow);
+  cv.sprite(facingLeft ? flip(chair) : chair, x, floorY - chair.length);
+  cv.sprite(person, x, floorY - SIT_H);
+  return floorY - SIT_H;
+}
+
 // ───────────────────────── 0：出門前（早晨，門邊的面具牆）
 function drawMorning(cv: PixelBuffer, s: SceneState) {
   cv.fill('D');
@@ -277,28 +288,36 @@ function drawOffice(cv: PixelBuffer, s: SceneState) {
   cv.hline(30, 38, 62, 'L');
   cv.box(47, 57, 59, 61, 'H', 'C');
   cv.hline(48, 58, 59, 'L');
-  // 辦公椅＋主角
-  const cx = 3,
-    seat = 67;
-  cv.vline(cx + 2, seat - 18, seat, 'H');
-  cv.vline(cx + 3, seat - 18, seat - 1, 'S');
-  cv.hline(cx + 3, cx + 15, seat, 'S');
-  cv.hline(cx + 3, cx + 15, seat + 1, 'H');
-  cv.vline(cx + 9, seat + 2, floorY - 2, 'H');
-  cv.hline(cx + 4, cx + 14, floorY - 1, 'H');
-  cv.sprite(CHIBI_SIT, cx, seat - 25);
-  faceMask(cv, s, cx + FACE_AT.x, seat - 25 + FACE_AT.y, false);
-  if (s.talk === 'me') bubble(cv, cx + 18, seat - 33, false);
+  // 辦公椅＋主角（霧藍椅背、五爪腳落地）
+  const cx = 3;
+  const py = seated(cv, cx, floorY, CHIBI_SIT, OFFICE_CHAIR, false, 'K');
+  faceMask(cv, s, cx + FACE_AT.x, py + FACE_AT.y, false);
+  if (s.talk === 'me') bubble(cv, cx + 18, py - 8, false);
 }
 
 // ───────────────────────── 2：咖啡店（晚上，暖色調）
 function drawFriends(cv: PixelBuffer, s: SceneState) {
   cv.fill('S');
   const floorY = 80;
-  cv.rect(0, 58, 95, floorY - 1, 'W');
+  // 護牆板：中木腰線＋灰藍線框的方格板（底色和牆一樣暗，人物的褲子和椅子才看得清楚）；地板：深木地板＋深棕縫
   cv.hline(0, 95, 58, 'M');
-  cv.rect(0, floorY, 95, 95, 'K');
+  cv.hline(0, 95, 59, 'H');
+  for (let x = -6; x < 96; x += 16) {
+    cv.hline(x + 2, x + 13, 62, 'D');
+    cv.hline(x + 2, x + 13, floorY - 3, 'D');
+    cv.vline(x + 2, 62, floorY - 3, 'D');
+    cv.vline(x + 13, 62, floorY - 3, 'D');
+  }
+  cv.rect(0, floorY, 95, 95, 'W');
   cv.hline(0, 95, floorY, 'H');
+  for (const [x0, y] of [
+    [6, 85],
+    [40, 88],
+    [70, 84],
+    [22, 92],
+    [80, 91],
+  ])
+    cv.hline(x0, x0 + 9, y, 'H');
   // 窗外：夜色與一顆路燈
   cv.box(4, 12, 28, 44, 'M', 'K');
   cv.vline(16, 13, 43, 'M');
@@ -310,42 +329,38 @@ function drawFriends(cv: PixelBuffer, s: SceneState) {
     cv.set(x, y, 'H');
     if (x % 8 === 4) cv.set(x, y + 1, (x / 8) % 2 < 1 ? 'G' : 'A');
   }
-  // 吊燈＋光
+  // 吊燈＋光：琥珀平塗光錐、柔金核心、棋盤格邊緣
   const lx = 42;
   cv.vline(lx + 5, 0, 21, 'H');
-  cv.cone(28, 61, lx + 3, lx + 8, 4, 'W', 1);
+  cv.cone(28, 61, lx + 3, lx + 8, 4, 'A', 1);
+  cv.cone(28, 61, lx + 5, lx + 6, 6, s.flicker ? 'A' : 'G', 1);
   cv.sprite(PENDANT, lx, 21);
   if (s.flicker) cv.hline(lx + 4, lx + 7, 27, 'A');
-  // 小圓桌
+  // 小圓桌：中木桌面＋深棕輪廓，桌腳落地
+  cv.hline(32, 64, 61, 'H');
   cv.hline(33, 63, 62, 'M');
   cv.hline(38, 58, 62, 'A');
   cv.hline(42, 54, 62, s.flicker ? 'A' : 'G');
-  cv.hline(33, 63, 63, 'W');
-  cv.hline(34, 62, 64, 'H');
-  cv.rect(47, 65, 48, floorY - 2, 'W');
-  cv.hline(42, 53, floorY - 1, 'W');
+  cv.hline(32, 64, 63, 'H');
+  cv.rect(46, 64, 49, floorY - 2, 'H');
+  cv.rect(47, 64, 48, floorY - 2, 'M');
+  cv.rect(41, floorY - 1, 54, floorY - 1, 'H');
+  cv.hline(42, 53, floorY - 2, 'H');
+  cv.hline(43, 52, floorY - 2, 'M');
+  cv.checker(40, floorY + 1, 55, floorY + 1, 'H');
   // 兩杯飲料
   cv.sprite(CUP_SMALL, 36, 56);
   cv.sprite(STEAM_SMALL[s.steam], 37, 50);
   cv.sprite(flip(CUP_SMALL), 52, 56);
 
-  // 兩張椅子＋兩個人
-  const stool = (x: number) => {
-    cv.hline(x + 3, x + 14, 67, 'M');
-    cv.hline(x + 3, x + 14, 68, 'W');
-    cv.rect(x + 4, 69, x + 5, floorY - 1, 'W');
-    cv.rect(x + 12, 69, x + 13, floorY - 1, 'W');
-    cv.hline(x + 6, x + 11, 74, 'H');
-  };
-  const cx = 13,
-    fx = 66;
-  stool(cx);
-  stool(fx);
-  cv.sprite(CHIBI_SIT, cx, 42);
-  faceMask(cv, s, cx + FACE_AT.x, 42 + FACE_AT.y, false);
-  cv.sprite(FRIEND_SIT, fx, 42);
-  if (s.talk === 'other') bubble(cv, fx - 9, 33, true);
-  if (s.talk === 'me') bubble(cv, cx + 17, 33, false);
+  // 兩張木頭椅＋兩個人
+  const cx = 14,
+    fx = 65;
+  const py = seated(cv, cx, floorY, CHIBI_SIT, CHAIR);
+  faceMask(cv, s, cx + FACE_AT.x, py + FACE_AT.y, false);
+  seated(cv, fx, floorY, FRIEND_SIT, CHAIR, true);
+  if (s.talk === 'other') bubble(cv, fx - 9, py - 9, true);
+  if (s.talk === 'me') bubble(cv, cx + 17, py - 9, false);
 }
 
 // ───────────────────────── 3：客廳（夜，媽媽在沙發上）
@@ -353,9 +368,11 @@ function drawFamily(cv: PixelBuffer, s: SceneState) {
   cv.fill('S');
   const floorY = 80;
   cv.rect(0, floorY, 95, 95, 'K');
-  cv.hline(0, 95, floorY - 1, 'W');
-  // 立燈：暖暖的一圈光
-  cv.cone(35, floorY - 2, 7, 13, 4, 'W', 1);
+  cv.hline(0, 95, floorY - 1, 'H');
+  cv.hline(0, 95, floorY, 'W');
+  // 立燈：琥珀平塗光錐、棋盤格邊緣，地上一圈暖光
+  cv.cone(35, floorY - 2, 8, 12, 6, 'A', 1);
+  cv.checker(1, floorY + 1, 19, floorY + 2, 'A');
   cv.hline(6, 14, 27, 'H');
   cv.rect(5, 28, 15, 32, 'A');
   cv.hline(4, 16, 33, 'H');
@@ -366,27 +383,36 @@ function drawFamily(cv: PixelBuffer, s: SceneState) {
   cv.box(51, 28, 61, 37, 'M', 'D');
   cv.rect(54, 32, 55, 36, 'C');
   cv.rect(57, 33, 58, 36, 'R');
-  // 沙發
-  cv.box(19, 52, 49, 67, 'H', 'W');
-  cv.hline(20, 48, 53, 'M');
-  cv.box(17, 66, 51, floorY - 3, 'H', 'M');
-  cv.hline(18, 50, 70, 'W');
-  cv.box(15, 58, 21, floorY - 3, 'H', 'M');
-  cv.box(47, 58, 53, floorY - 3, 'H', 'M');
-  cv.vline(18, floorY - 2, floorY - 1, 'H');
-  cv.vline(50, floorY - 2, floorY - 1, 'H');
-  // 媽媽
-  cv.sprite(MOM_SIT, 23, 42);
-  if (s.talk === 'other') bubble(cv, 38, 33, false);
-  // 茶几＋柳丁
-  cv.sprite(FRUIT, 56, 65);
-  cv.hline(54, 68, 70, 'M');
-  cv.hline(54, 68, 71, 'W');
-  cv.vline(56, 72, floorY - 2, 'W');
-  cv.vline(66, 72, floorY - 2, 'W');
-  // 門口＋剛進門的主角（面向左）
+  // 沙發：椅背、坐墊、扶手、短腳都落在地板上
+  const seatY = floorY - 9;
+  cv.box(19, 50, 49, seatY + 1, 'H', 'W');
+  cv.hline(20, 48, 51, 'M');
+  cv.box(17, seatY, 51, floorY - 3, 'H', 'M');
+  cv.hline(18, 50, seatY + 1, 'R');
+  cv.box(14, 58, 21, floorY - 3, 'H', 'M');
+  cv.hline(15, 20, 59, 'R');
+  cv.box(47, 58, 54, floorY - 3, 'H', 'M');
+  cv.hline(48, 53, 59, 'R');
+  for (const x of [16, 52]) cv.rect(x, floorY - 2, x + 1, floorY - 1, 'H');
+  cv.checker(15, floorY + 1, 53, floorY + 1, 'H');
+  // 媽媽：坐在坐墊上，腳踩地板
+  const my = floorY - SIT_H;
+  cv.sprite(MOM_SIT, 23, my);
+  if (s.talk === 'other') bubble(cv, 38, my - 9, false);
+  // 茶几＋橘子
+  cv.sprite(FRUIT, 57, 65);
+  cv.hline(55, 69, 70, 'H');
+  cv.hline(56, 68, 70, 'M');
+  cv.hline(55, 69, 71, 'H');
+  for (const x of [56, 67]) {
+    cv.rect(x, 72, x + 1, floorY - 1, 'H');
+    cv.vline(x, 72, floorY - 2, 'M');
+  }
+  cv.checker(56, floorY + 1, 69, floorY + 1, 'H');
+  // 門口＋剛進門的主角（面向左），門檻一道中木
   cv.box(73, 26, 94, floorY - 1, 'M', 'K');
   cv.hline(74, 93, 27, 'W');
+  cv.hline(73, 94, floorY, 'M');
   const px = 75,
     py = floorY - 30;
   cv.sprite(flip(CHIBI_STAND), px, py);
@@ -428,9 +454,9 @@ function drawRoom(cv: PixelBuffer, s: SceneState, warm: boolean) {
   const lamp = warm ? 3 : s.lamp;
   const core: Key = s.flicker ? 'A' : 'G';
   cv.vline(lampX + 5, 0, 20, 'H');
-  // 光束：遠景是深木色平塗；結局內層換成中木色，整體暖一階（仍是平塗）
-  if (lamp >= 2) cv.cone(28, 63, lampX + 3, lampX + 8, 3, 'W', 1);
-  if (warm) cv.cone(29, 63, lampX + 4, lampX + 7, 4, s.flicker ? 'W' : 'M', 1);
+  // 光束：琥珀平塗＋棋盤格邊緣；結局多一層柔金核心，整體暖一階（仍是平塗）
+  if (lamp >= 2) cv.cone(28, 63, lampX + 3, lampX + 8, 3, 'A', 1);
+  if (lamp >= 3) cv.cone(28, 63, lampX + 5, lampX + 6, warm ? 4 : 7, core, warm ? 1 : 0);
   cv.sprite(lamp >= 1 ? PENDANT : PENDANT_OFF, lampX, 21);
   if (s.flicker && lamp >= 1) cv.hline(lampX + 4, lampX + 7, 27, 'A');
 
@@ -454,9 +480,9 @@ function drawRoom(cv: PixelBuffer, s: SceneState, warm: boolean) {
       cv.checker(lampX + 19 + w, ty, Math.min(tx1, lampX + 21 + w), ty + 1, 'A');
     }
   }
-  for (const x of [tx0 + 2, tx1 - 3]) {
-    cv.rect(x, ty + 3, x + 1, floorY - 1, 'W');
-    cv.vline(x + 1, ty + 4, floorY - 1, 'H');
+  for (const x of [tx0 + 2, tx1 - 4]) {
+    cv.rect(x, ty + 3, x + 2, floorY - 1, 'H');
+    cv.vline(x + 1, ty + 4, floorY - 2, 'M');
   }
   cv.checker(tx0 + 4, floorY + 1, tx1 - 4, floorY + 1, 'H');
   // 結局：地板上也落了一小塊暖光
@@ -475,16 +501,9 @@ function drawRoom(cv: PixelBuffer, s: SceneState, warm: boolean) {
     cv.sprite(STEAM_SMALL[s.steam], 42, ty - 12);
   }
 
-  // 凳子＋主角：結局時坐得離桌子近一點
-  const cx = warm ? 21 : 14,
-    seat = 67;
-  cv.hline(cx + 3, cx + 14, seat, 'M');
-  cv.hline(cx + 3, cx + 14, seat + 1, 'W');
-  cv.rect(cx + 4, seat + 2, cx + 5, floorY - 1, 'W');
-  cv.rect(cx + 12, seat + 2, cx + 13, floorY - 1, 'W');
-  cv.hline(cx + 6, cx + 11, seat + 7, 'H');
-  cv.checker(cx + 3, floorY + 1, cx + 14, floorY + 1, 'H');
-  cv.sprite(warm ? CHIBI_SIT_SOFT : CHIBI_SIT, cx, seat - 25);
+  // 木頭椅＋主角：結局時坐得離桌子近一點
+  const cx = warm ? 21 : 14;
+  seated(cv, cx, floorY, warm ? CHIBI_SIT_SOFT : CHIBI_SIT, CHAIR);
 }
 
 // ───────────────────────── 5：桌上特寫（三張面具、檯燈、熱茶）

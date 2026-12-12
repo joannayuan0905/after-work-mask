@@ -1,0 +1,20 @@
+{
+  "name": "after-work-mask",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "check:glyphs": "python3 scripts/check_glyphs.py",
+    "script:md": "node scripts/gen-script-md.mjs"
+  },
+  "devDependencies": {
+    "gh-pages": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
